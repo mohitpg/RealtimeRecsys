@@ -8,4 +8,5 @@ dependencies = [
     "torchrec==1.9.2",
     "ipykernel",
     "pandas>=3.1.0",
+    "pyarrow>=26.0.0",
 ]
