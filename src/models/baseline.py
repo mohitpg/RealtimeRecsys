@@ -53,7 +53,7 @@ class SASRec(nn.Module):
     def item_table(self) -> torch.Tensor:
         return self.item_emb.weight
 
-    def user_states(self, batch: SequenceBatch) -> torch.Tensor:
+    def user_states(self, batch: SequenceBatch) -> torch.Tensor: # returns last state
         states = self.encode(batch)
         last_state = (batch.lengths-1).clamp(min=0)
         return states[torch.arange(len(last_state)),last_state]
