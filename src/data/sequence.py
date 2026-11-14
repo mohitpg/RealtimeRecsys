@@ -7,6 +7,7 @@ import torch
 from torch.utils.data import Dataset
 
 PAD = 0
+ACTION_PAD = 0
 
 @dataclass(frozen=True)
 class UserSequence:
@@ -36,6 +37,7 @@ def build_user_sequences(df: pd.DataFrame, num_val: int = 1, num_test: int = 1, 
     final = [s for s in seqs if len(s.item_ids) >= min_history]
     return SplitSequences(users = final, num_val = num_val, num_test = num_test)
 
+@dataclass
 class SequenceItem:
     user_id: int
     item_ids: np.ndarray
@@ -132,4 +134,47 @@ def make_datasets(
         SequenceDataset(split, "train", max_len),
         SequenceDataset(split, "val", max_len),
         SequenceDataset(split, "test", max_len),
+    )
+
+@dataclass
+class SequenceBatch:
+    user_ids: torch.Tensor  # [B] int64
+    item_ids: torch.Tensor  # [B,T] int64
+    action_ids: torch.Tensor  # [B,T] int64
+    timestamps: torch.Tensor  # [B,T] int64
+    lengths: torch.Tensor  # [B] int64
+    pad_mask: torch.Tensor  # [B,T] bool
+    ranking_labels: torch.Tensor  # [B,T] float32
+    retrieval_targets: torch.Tensor  # [B,T] int64
+    target_item: torch.Tensor = field(default_factory=lambda: torch.empty(0, dtype=torch.long))
+    target_label: torch.Tensor = field(default_factory=lambda: torch.empty(0, dtype=torch.long))
+
+    def features(self) -> dict[str, torch.Tensor]:
+        return {"item":self.item_ids, "action":self.action_ids}
+
+def collate_sequences(items: list[SequenceItem]) -> SequenceBatch:
+    B = len(items)
+    T = torch.Tensor([len(i.item_ids) for i in items])
+    T_max = int(T.max().item()) if B else 0
+
+    def pad(attr: str, dtype: torch.dtype, pad_val: float = PAD) -> torch.Tensor:
+        out = torch.full((B, T_max), pad_val, dtype=dtype)
+        for i, item in enumerate(items):
+            arr = torch.as_tensor(getattr(item, attr))
+            out[i,:len(arr)] = arr
+
+        return out
+    
+    pad_mask = torch.arange(T_max).unsqueeze(0) < T.unsqueeze(1)
+    return SequenceBatch(
+        user_ids=torch.tensor([i.user_id for i in items], dtype=torch.long),
+        item_ids=pad("item_ids", torch.long),
+        action_ids=pad("action_ids", torch.long, pad_value=ACTION_PAD),
+        timestamps=pad("timestamps", torch.long, pad_value=0),
+        lengths=T,
+        pad_mask=pad_mask,
+        ranking_labels=pad("ranking_labels", torch.float32, pad_value=0.0),
+        retrieval_targets=pad("retrieval_targets", torch.long, pad_value=PAD),
+        target_item=torch.tensor([i.target_item for i in items], dtype=torch.long),
+        target_label=torch.tensor([i.target_label for i in items], dtype=torch.long),
     )
