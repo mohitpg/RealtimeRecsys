@@ -65,7 +65,7 @@ class SASRec(nn.Module):
 
     def training_losses(self, batch: SequenceBatch) -> dict[str, torch.Tensor]:
         """Full-softmax next-item CE over supervised (positive-next) positions."""
-        states = self._encode(batch)  # [B,T,d]
+        states = self.encode(batch)  # [B,T,d]
         logits = states @ self.item_table().T  # [B,T,N]
         logits[..., PAD] = float("-inf")
         targets = batch.retrieval_targets  # [B,T]; PAD where no positive next item

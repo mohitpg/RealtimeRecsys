@@ -141,16 +141,20 @@ class SequenceBatch:
     user_ids: torch.Tensor  # [B] int64
     item_ids: torch.Tensor  # [B,T] int64
     action_ids: torch.Tensor  # [B,T] int64
-    timestamps: torch.Tensor  # [B,T] int64
+    ts: torch.Tensor  # [B,T] int64
     lengths: torch.Tensor  # [B] int64
     pad_mask: torch.Tensor  # [B,T] bool
-    ranking_labels: torch.Tensor  # [B,T] float32
+    labels_ranking: torch.Tensor  # [B,T] float32
     retrieval_targets: torch.Tensor  # [B,T] int64
     target_item: torch.Tensor = field(default_factory=lambda: torch.empty(0, dtype=torch.long))
     target_label: torch.Tensor = field(default_factory=lambda: torch.empty(0, dtype=torch.long))
 
     def features(self) -> dict[str, torch.Tensor]:
         return {"item":self.item_ids, "action":self.action_ids}
+    
+    def to(self, device: torch.device | str) -> "SequenceBatch":
+        move = lambda t: t.to(device)
+        return SequenceBatch(**{k: move(v) for k, v in self.__dict__.items()})
 
 def collate_sequences(items: list[SequenceItem]) -> SequenceBatch:
     B = len(items)
@@ -169,12 +173,12 @@ def collate_sequences(items: list[SequenceItem]) -> SequenceBatch:
     return SequenceBatch(
         user_ids=torch.tensor([i.user_id for i in items], dtype=torch.long),
         item_ids=pad("item_ids", torch.long),
-        action_ids=pad("action_ids", torch.long, pad_value=ACTION_PAD),
-        timestamps=pad("timestamps", torch.long, pad_value=0),
+        action_ids=pad("action_ids", torch.long, pad_val=ACTION_PAD),
+        ts=pad("ts", torch.long, pad_val=0),
         lengths=T,
         pad_mask=pad_mask,
-        ranking_labels=pad("ranking_labels", torch.float32, pad_value=0.0),
-        retrieval_targets=pad("retrieval_targets", torch.long, pad_value=PAD),
+        labels_ranking=pad("labels_ranking", torch.float32, pad_val=0.0),
+        retrieval_targets=pad("retrieval_targets", torch.long, pad_val=PAD),
         target_item=torch.tensor([i.target_item for i in items], dtype=torch.long),
         target_label=torch.tensor([i.target_label for i in items], dtype=torch.long),
     )

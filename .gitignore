@@ -3,3 +3,4 @@ ml-1m/
 venv/
 __pycache__/
 *.parquet
+checkpoints/
