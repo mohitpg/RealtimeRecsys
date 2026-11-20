@@ -158,7 +158,7 @@ class SequenceBatch:
 
 def collate_sequences(items: list[SequenceItem]) -> SequenceBatch:
     B = len(items)
-    T = torch.Tensor([len(i.item_ids) for i in items])
+    T = torch.tensor([len(i.item_ids) for i in items], dtype=torch.long)
     T_max = int(T.max().item()) if B else 0
 
     def pad(attr: str, dtype: torch.dtype, pad_val: float = PAD) -> torch.Tensor:
