@@ -20,7 +20,7 @@ class Embeddings(nn.Module):
                     feature_names=["action"],
                 ),
             ],
-            device=torch.device("cpu"),
+            device=torch.device("cuda"),
         )
         for emb in self.ec.embeddings.values():
             nn.init.normal_(emb.weight, std = 0.02)
@@ -42,8 +42,8 @@ class Embeddings(nn.Module):
         for k in keys:
             B, T = features[k].shape
             values = jagged[k].values()
-            dense = torch.zeros(B, T, values.shape[-1], dtype=values.dtype)
-            dense[masks[k]] = values
+            dense = torch.zeros(B, T, values.shape[-1], dtype=values.dtype, device=values.device)
+            dense[masks[k].to(values.device)] = values
             out[k] = dense
         return out
 
