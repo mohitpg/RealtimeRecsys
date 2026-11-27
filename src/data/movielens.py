@@ -48,3 +48,11 @@ def stats(df: pd.DataFrame) -> dict:
         "num_users": num_users(df),
         "num_items": num_items(df),
     }
+
+def time_cutoff(df: pd.DataFrame, quantile: float) -> int:
+    return int(np.quantile(df["ts"].to_numpy(), quantile, method="lower"))
+
+
+def split_at(df: pd.DataFrame, cutoff_ts: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    mask = df["ts"].to_numpy() <= cutoff_ts
+    return df[mask].reset_index(drop=True), df[~mask].reset_index(drop=True)

@@ -114,3 +114,6 @@ class ExampleRecord:
             seq_idx=int(d["seq_idx"]),
             window=Window.from_dict(w) if w is not None else None,
         )
+
+def request_id(raw_user_id: int, raw_item_id: int, ts: int) -> str:
+    return f"{raw_user_id}:{raw_item_id}:{ts}"
