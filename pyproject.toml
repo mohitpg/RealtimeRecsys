@@ -13,5 +13,6 @@ dependencies = [
     "redis>=5.0",
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    "matplotlib>=3.8"
+    "matplotlib>=3.8",
+    "cachetools>=8.0.3",
 ]
