@@ -72,6 +72,7 @@ class Joiner:
         self._side_of = {cfg.features_topic: "feat", cfg.actions_topic: "act"}
         self._mem = _Orphans(cfg.mem_capacity)
         self.watermark: int | None = None
+        self._topic_max: dict[str, int] = {}  # max event ts seen per input topic
         self.stats = JoinerStats()
 
     def mem_size(self) -> int:
@@ -126,8 +127,10 @@ class Joiner:
         for m in msgs:
             side = self._side_of[m.topic]
             parsed.append((side, _parse(side, m.value), m))
-        hi = max(ev.ts for _, ev, _ in parsed)
-        self.watermark = hi if self.watermark is None else max(self.watermark, hi)
+        for _, ev, m in parsed:
+            self._topic_max[m.topic] = max(self._topic_max.get(m.topic, ev.ts), ev.ts)
+        if len(self._topic_max) == len(self._side_of):
+            self.watermark = min(self._topic_max.values())
         self.stats.consumed += len(parsed)
 
         need = list(dict.fromkeys((_OTHER[side], ev.request_id) for side, ev, _ in parsed if (_OTHER[side], ev.request_id) not in self._mem))
@@ -180,6 +183,8 @@ class Joiner:
         self._mem.spilled.clear()
 
     def _expire(self, keep: set[str]) -> None:
+        if self.watermark is None:
+            return
         thr = self.watermark - self.cfg.max_lag_s
         for key in [k for k, e in self._mem.items() if e.event.ts < thr]:
             del self._mem[key]
