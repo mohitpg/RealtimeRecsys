@@ -17,7 +17,7 @@ def append_(batch: SequenceBatch) -> tuple[SequenceBatch, torch.Tensor]:
 
     items = grow(batch.item_ids, PAD)
     actions = grow(batch.action_ids, ACTION_PAD)
-    ts = grow(batch.timestamps, 0)
+    ts = grow(batch.ts, 0)
     ranking_labels = grow(batch.ranking_labels, 0.0)
     retrieval_targets = grow(batch.retrieval_targets, PAD)
     pad_mask = grow(batch.pad_mask.to(torch.long), 0).bool()
