@@ -64,9 +64,18 @@ class GRModel(nn.Module):
             retrieval_queries=self.retrieval_head(enc.action_states),
         )
 
+    def forward_rows(self, rows: SequenceBatch) -> GRModelOutput:
+        emb = self.embeddings(rows.features())
+        enc = self.encoder(emb["item"], emb["action"], rows.ts, rows.pad_mask)
+        return GRModelOutput(
+            encoder=enc,
+            ranking_logits=self.ranking_head(enc.item_states),
+            retrieval_queries=self.retrieval_head(enc.action_states),
+        )
+    
     def training_losses_rows(self, rows: SequenceBatch) -> dict[str, torch.Tensor]:
         out = self.forward_rows(rows)
-        ranking = self.ranking_head.loss(out.ranking_logits, rows.ranking_labels, rows.pad_mask)
+        ranking = self.ranking_head.loss(out.ranking_logits, rows.labels_ranking, rows.pad_mask)
         retrieval = self.retrieval_head.in_batch_softmax_loss(
             out.retrieval_queries, rows.retrieval_targets, self.item_table(), rows.pad_mask
         )

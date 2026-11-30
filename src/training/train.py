@@ -4,6 +4,7 @@ import torch
 from torch.nn.utils import clip_grad_norm_
 from torch.utils.data import DataLoader
 from ..data.sequence import SequenceDataset, collate_sequences
+from .optimizer import build_optimizer
 
 @dataclass
 class TrainConfig:
@@ -16,6 +17,8 @@ class TrainConfig:
     device: str = "cpu"
     log_every: int = 50
     ckpt_path: str | None = None
+    sparse_optimizer: str = "adamw"
+    sparse_lr: float = 0.05
 
 def save_checkpoint(path: str, model, opt, epoch: int, step: int):
     path = Path(path)
@@ -27,6 +30,9 @@ def save_checkpoint(path: str, model, opt, epoch: int, step: int):
 
 def load_checkpoint(path: str, model, opt, map_location="cpu") -> dict:
     ckpt = torch.load(path, map_location=map_location, weights_only=True)
+    if opt is not None and hasattr(opt, "init_state"):
+        opt.init_state()
+        opt.zero_grad(set_to_none=True)
     model.load_state_dict(ckpt["model"])
     if opt is not None and "opt" in ckpt:
         opt.load_state_dict(ckpt["opt"])
@@ -45,7 +51,7 @@ def train(
     model.to(device)
 
     loader = DataLoader(train_set, batch_size=cfg.batch_size, shuffle=True, collate_fn=collate_sequences)
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    opt = build_optimizer(model, cfg.lr, cfg.weight_decay, cfg.sparse_optimizer, cfg.sparse_lr)
 
     start_epoch, step = 0, 0
     if resume_path is not None:

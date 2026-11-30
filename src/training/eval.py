@@ -18,7 +18,7 @@ def append_(batch: SequenceBatch) -> tuple[SequenceBatch, torch.Tensor]:
     items = grow(batch.item_ids, PAD)
     actions = grow(batch.action_ids, ACTION_PAD)
     ts = grow(batch.ts, 0)
-    ranking_labels = grow(batch.ranking_labels, 0.0)
+    labels_ranking = grow(batch.labels_ranking, 0.0)
     retrieval_targets = grow(batch.retrieval_targets, PAD)
     pad_mask = grow(batch.pad_mask.to(torch.long), 0).bool()
 
@@ -34,7 +34,7 @@ def append_(batch: SequenceBatch) -> tuple[SequenceBatch, torch.Tensor]:
         ts=ts,
         lengths=batch.lengths + 1,
         pad_mask=pad_mask,
-        ranking_labels=ranking_labels,
+        labels_ranking=labels_ranking,
         retrieval_targets=retrieval_targets,
         target_item=batch.target_item,
         target_label=batch.target_label,
@@ -60,9 +60,12 @@ def evaluate_retrieval(
     for batch in _loader(dataset, batch_size):
         batch = batch.to(device)
         scores = model.retrieval_scores(batch)
-        exclude = batch.item_ids if exclude_history else None
-        ranks.append(metrics.target_ranks(scores, batch.target_item, exclude).cpu())
-        nlls.append(metrics.log_perplexity(scores, batch.target_item).cpu())
+        target, history = batch.target_item, batch.item_ids
+        if hasattr(model, "remap_ids"):  # GR scores ZCH rows, not ids
+            target, history = model.remap_ids(target), model.remap_ids(history)
+        exclude = history if exclude_history else None
+        ranks.append(metrics.target_ranks(scores, target, exclude).cpu())
+        nlls.append(metrics.log_perplexity(scores, target).cpu())
     return metrics.retrieval_metrics(torch.cat(ranks), torch.cat(nlls), ks=ks)
 
 

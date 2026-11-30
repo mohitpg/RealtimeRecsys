@@ -48,6 +48,32 @@ class SequenceItem:
     target_item: int = PAD
     target_label: int = 0
 
+def make_train_example(
+    user_id: int,
+    items: Sequence[int] | np.ndarray,
+    labels: Sequence[int] | np.ndarray,
+    ts: Sequence[int] | np.ndarray,
+    max_len: int,
+) -> SequenceItem:
+    items = np.asarray(items, dtype=np.int64)
+    labels = np.asarray(labels, dtype=np.int64)
+    ts = np.asarray(ts, dtype=np.int64)
+    start = max(0, len(items) - max_len)
+    items, labels, ts = items[start:], labels[start:], ts[start:]
+    t = len(items)
+    retrieval = np.zeros(t, dtype=np.int64)
+    if t > 1:
+        retrieval[:-1] = np.where(labels[:-1] == 1, items[1:], PAD)
+    return SequenceItem(
+        user_id=int(user_id),
+        item_ids=items,
+        action_ids=labels + 1,
+        ts=ts,
+        labels_ranking=labels.astype(np.float32),
+        retrieval_targets=retrieval,
+    )
+
+
 class SequenceDataset(Dataset):
 
     def __init__(self, split: SplitSequences, mode: str, max_len: int = 200):
@@ -74,7 +100,13 @@ class SequenceDataset(Dataset):
         if self.mode == "train":
             user = self.split.users[idx]
             end = len(user.item_ids) - (self.split.num_test + self.split.num_val)
-            return self.make_train_example(user, end)
+            return make_train_example(
+                user.user_id,
+                user.item_ids[:end],
+                user.labels[:end],
+                user.ts[:end],
+                self.max_len,
+            )
         
         userid, pos = self.eval_cases[idx]
         user = self.split.users[userid]
@@ -89,22 +121,6 @@ class SequenceDataset(Dataset):
             user.ts[start:end].astype(np.int64),
         )
 
-    def make_train_example(self, user: UserSequence, end: int) -> SequenceItem:
-        items, labels, ts = self.window(user, end)
-        temp = len(items)
-        ranking = labels.astype(np.float32)
-        retrieval = np.zeros(temp, dtype=np.int64)
-        if temp > 1:
-            retrieval[:-1] = np.where(labels[:-1] == 1, items[1:], PAD)
-
-        return SequenceItem(
-            user_id=user.user_id,
-            item_ids=items,
-            action_ids=labels + 1,
-            ts=ts,
-            labels_ranking=ranking,
-            retrieval_targets=retrieval,
-        )
 
     def make_eval_prefix(self, user: UserSequence, end: int) -> SequenceItem:
         items, labels, ts = self.window(user, end)
