@@ -28,7 +28,7 @@ def save_checkpoint(path: str, model, opt, epoch: int, step: int):
         path,
     )
 
-def load_checkpoint(path: str, model, opt, map_location="cpu") -> dict:
+def load_checkpoint(path: str, model, opt, map_location="cuda") -> dict:
     ckpt = torch.load(path, map_location=map_location, weights_only=True)
     if opt is not None and hasattr(opt, "init_state"):
         opt.init_state()
