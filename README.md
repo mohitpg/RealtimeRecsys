@@ -56,6 +56,7 @@ docker compose up -d
 ## Running the pipeline
 
 All scripts import from `src.`, so run them as modules from the project root.
+`Note: Replace hardcoded paths with actual paths where data is stored`
 
 ### 1. Offline: preprocess, train, evaluate
 
