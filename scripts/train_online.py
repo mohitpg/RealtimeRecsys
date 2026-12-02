@@ -9,9 +9,9 @@ import redis
 import signal
 
 def main():
-    model = GRModel(GRModelConfig(zch_size=4000, eviction_interval=100))
+    model = GRModel(GRModelConfig(zch_size=4000, eviction_interval=100)).to("cuda")
     opt = build_optimizer(model, lr=0.0005, weight_decay=0.01, sparse_optimizer="adagrad", sparse_lr=0.05)
-    load_checkpoint("checkpoints/phase2_ml1m2.pt ", model, opt, map_location="cuda")
+    load_checkpoint("/home/mohit/torchrec/checkpoints/phase2_ml1m2.pt", model, opt, map_location="cuda")
     print("warm start")
 
     run_id = "online1"
@@ -44,14 +44,14 @@ def main():
 
     stop = {"flag": False}
 
-    def _handle(signum) -> None:
+    def _handle(signum, _frame) -> None:
         print(f"signal {signum}: stopping after the current batch ...")
         stop["flag"] = True
 
     signal.signal(signal.SIGINT, _handle)
     signal.signal(signal.SIGTERM, _handle)
 
-    source = KafkaSource("localhost:9092", [{"examples": "examples"}], group_id="trainer-online1", start="beginning")
+    source = KafkaSource("localhost:9092", ["examples"], group_id="trainer-online1", start="beginning")
     print(f"run online1: sparse={trainer.sparse_interval_s}s dense={trainer.dense_interval_s}s")
 
     try:

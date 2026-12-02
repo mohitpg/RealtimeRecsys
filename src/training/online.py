@@ -2,7 +2,7 @@ import math
 import time
 from typing import Callable
 from torch.nn.utils import clip_grad_norm_
-from ..data.sequence import SequenceExample, collate_sequences, make_train_example
+from ..data.sequence import SequenceItem, collate_sequences, make_train_example
 from ..serving.param_sync import ParamSync
 from ..streaming.schema import ExampleRecord
 from ..streaming.transport import Message
@@ -31,7 +31,7 @@ class OnlineTrainer:
         self.sparse_interval_s = sparse_interval_s
         self.dense_interval_s = dense_interval_s
         self.device = device
-        self.buffer: list[SequenceExample] = []
+        self.buffer: list[SequenceItem] = []
         self.watermark: int | None = None
         self.next_sparse: int | None = None
         self.next_dense: int | None = None
@@ -46,7 +46,7 @@ class OnlineTrainer:
             self._advance_clock(rec.ts)
             if self.online and rec.window is not None:
                 w = rec.window
-                self.buffer.append(make_train_example(rec.user_id, w.item_ids, w.labels, w.timestamps, self.max_len))
+                self.buffer.append(make_train_example(rec.user_id, w.item_ids, w.labels, w.ts, self.max_len))
                 self.windows += 1
                 if len(self.buffer) >= self.batch_size:
                     self._train_step()
