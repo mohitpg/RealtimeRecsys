@@ -63,7 +63,7 @@ def make_train_example(
     t = len(items)
     retrieval = np.zeros(t, dtype=np.int64)
     if t > 1:
-        retrieval[:-1] = np.where(labels[:-1] == 1, items[1:], PAD)
+        retrieval[:-1] = np.where(labels[1:] == 1, items[1:], PAD)
     return SequenceItem(
         user_id=int(user_id),
         item_ids=items,
