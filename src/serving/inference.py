@@ -83,13 +83,16 @@ class ServingModel:
 
     @torch.no_grad()
     def recommend(self, user: int, k: int, candidates: int) -> tuple[list[int], np.ndarray]:
-        wi, wl, wt = self.seq.get_window(user, self.seq.length(user), self.max_len)
+        n = self.seq.length(user)
+        wi, wl, wt = self.seq.get_window(user, n, n)  # full history
         if len(wi) == 0:
             raise ValueError(f"user {user} has no history")
         batch = collate_sequences([make_train_example(user, wi, wl, wt, self.max_len)]).to(self.device)
-        _, rows = self.model.recommend(batch, k=candidates)
+        k_fetch = min(candidates + max(0, n - self.max_len), self.model.item_table().shape[0])
+        _, rows = self.model.recommend(batch, k=k_fetch)
         ids = self.row_to_id[rows[0].cpu()]
-        ids = ids[ids > 0].tolist()  # drop rows that hold no id
+        ids = ids[(ids > 0) & ~torch.isin(ids, torch.from_numpy(wi))]  # drop rows that hold no id, and seen items
+        ids = ids[:candidates].tolist()
         probs = self.score(user, ids)
         top = np.argsort(-probs, kind="stable")[:k]
         return [ids[i] for i in top], probs[top]
