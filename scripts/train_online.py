@@ -23,8 +23,8 @@ def main():
     sync = ParamSync(
         model=model,
         store=store,
-        dense_dir="artifacts/serving/run_id",
-        log_path="results/phase2/run_id/sync.jsonl",
+        dense_dir=f"artifacts/serving/{run_id}",
+        log_path=f"results/phase2/{run_id}/sync.jsonl",
     )
     sync.export_full()
     print(f"version 0 exported: {sync.last}")
